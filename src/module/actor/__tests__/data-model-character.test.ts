@@ -3,7 +3,7 @@
  */
 // eslint-disable-next-line import/no-cycle
 import type { QuenchMethods } from "../../../e2e";
-import { cleanUpActorsByKey, createMockActorKey, getMockActorKey } from "../../../e2e/testUtils";
+import { cleanUpActorsByKey, createMockActorKey, getMockActorKey, waitUntil } from "../../../e2e/testUtils";
 import VogelfreiDataModelCharacter from "../data-model-character";
 import VogelfreiDataModelCharacterScores from "../data-model-classes/data-model-character-scores";
 
@@ -27,6 +27,34 @@ export default ({ describe, it, expect, after, before }: QuenchMethods) => {
 
   // @todo: Can this be tested without creating an actor?
   describe("prepareDerivedData()", () => {
+    it("updates off-hand defence when switching between a sword, shield and two-handed weapon", async () => {
+      const actor = await createMockActorKey("character", {}, key);
+      if (!actor) throw new Error("Missing test character");
+      try {
+        const base = actor.system.ac.values.melee;
+        await actor.createEmbeddedDocuments("Item", [
+          { type: "weapon", name: "Rapier", system: { equipped: true } },
+          { type: "weapon", name: "Main-gauche", system: { equipped: true } },
+          { type: "armor", name: "Target", system: { type: "shield", acMelee: 2, acRanged: 3 } },
+          { type: "weapon", name: "Pike (2H)", system: { tags: [{ value: "Two-handed" }] } },
+        ]);
+        expect(actor.system.ac.values.melee).equal(base + 1);
+        expect(actor.system.ac.armourRatingMelee).equal(0);
+        const shield = actor.items.getName("Target");
+        const pike = actor.items.getName("Pike (2H)");
+        if (!shield || !pike) throw new Error("Missing test equipment");
+        await shield.update({ "system.equipped": true });
+        expect(actor.system.ac.values.melee).equal(base + 2);
+        await pike.update({ "system.equipped": true });
+        expect(await waitUntil(() => !shield.system.equipped)).true;
+        expect(actor.system.ac.values.melee).equal(base);
+        await shield.update({ "system.equipped": true });
+        expect(await waitUntil(() => !pike.system.equipped)).true;
+        expect(actor.system.ac.values.melee).equal(base + 2);
+      } finally {
+        await actor.delete();
+      }
+    });
     before(async () => {
       await game.settings.set(game.system.id, "encumbranceOption", "detailed");
       await createMockActor();

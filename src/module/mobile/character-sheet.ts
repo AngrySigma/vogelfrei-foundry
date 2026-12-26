@@ -1,4 +1,5 @@
 import VogelfreiActorSheetCharacter from "../actor/character-sheet";
+import { canContain, moveItemToContainer } from "../actor/containers";
 import VF from "../config";
 import VogelfreiMobileCompendiumPicker from "./compendium-picker";
 import VogelfreiMobileItemSheet from "./item-sheet";
@@ -106,7 +107,7 @@ export default class VogelfreiMobileCharacterSheet extends VogelfreiActorSheetCh
 
     const [item] = await this.actor.createEmbeddedDocuments("Item", [
       {
-        name: `New ${context.type.charAt(0).toUpperCase()}${context.type.slice(1)}`,
+        name: game.i18n.format("VF.mobile.NewItem", { type: game.i18n.localize(`TYPES.Item.${context.type}`) }),
         type: context.type,
         system,
       },
@@ -120,9 +121,7 @@ export default class VogelfreiMobileCharacterSheet extends VogelfreiActorSheetCh
     if (!item) return;
 
     const containerId = item.system.containerId ?? "";
-    const containers = this.actor.items.filter(
-      (candidate: Item) => candidate.type === "container" && candidate.id !== item.id,
-    );
+    const containers = this.actor.items.filter((candidate: Item) => canContain(this.actor.items, candidate, item));
     const content = await foundry.applications.handlebars.renderTemplate(
       `${VF.systemPath()}/templates/mobile/item-organization.html`,
       { containers, containerId },
@@ -191,29 +190,8 @@ export default class VogelfreiMobileCharacterSheet extends VogelfreiActorSheetCh
     );
   }
 
-  async _moveItemToContainer(item: Item, containerId: string) {
-    const previousId = item.system.containerId ?? "";
-    if (previousId === containerId) return;
-
-    const previous = previousId ? this.actor.items.get(previousId) : undefined;
-    const target = containerId ? this.actor.items.get(containerId) : undefined;
-    if (containerId && (!target || target.type !== "container" || target.id === item.id)) return;
-
-    const updates: Record<string, unknown>[] = [
-      {
-        _id: item.id,
-        "system.containerId": containerId,
-        ...(containerId && "equipped" in item.system ? { "system.equipped": false } : {}),
-      },
-    ];
-    if (previous)
-      updates.push({
-        _id: previous.id,
-        "system.itemIds": previous.system.itemIds.filter((id: string) => id !== item.id),
-      });
-    if (target) updates.push({ _id: target.id, "system.itemIds": [...target.system.itemIds, item.id] });
-
-    await this.actor.updateEmbeddedDocuments("Item", updates);
+  _moveItemToContainer(item: Item, containerId: string) {
+    return moveItemToContainer(this.actor, item, containerId);
   }
 
   async close(options = {}) {

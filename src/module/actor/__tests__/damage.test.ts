@@ -81,14 +81,14 @@ export default ({ describe, it, assert }: QuenchMethods) => {
         assert.equal(r.stamina, 0);
       });
 
-      it("Doubles against a target with no Stamina left", () => {
+      it("Does not convert missing Stamina into extra Wounds loss", () => {
         const r = applyDamageToPools(character(10, 0), 3, { critical: true });
-        assert.equal(r.wounds, 4);
+        assert.equal(r.wounds, 7);
       });
 
-      it("Doubles against a monster", () => {
+      it("Deals the rolled damage to a monster", () => {
         const r = applyDamageToPools(monster(10), 3, { critical: true });
-        assert.equal(r.wounds, 4);
+        assert.equal(r.wounds, 7);
         assert.equal(r.stamina, 0);
       });
     });

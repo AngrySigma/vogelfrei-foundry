@@ -42,22 +42,14 @@
                         placeholder="0" />
                 </div>
             </li>
-            <li class="attribute attack">
-                {{#if config.ascendingAC}}
-                <h4 class="attribute-name box-title" title="{{localize 'VF.AB'}}"><a>{{ localize "VF.ABShort" }}</a>
+            <li class="attribute attack" data-attack="attack">
+                <h4 class="attribute-name box-title" title="{{localize 'VF.monster.attackBonusHint'}}"><a>{{ localize "VF.ABShort" }}</a>
                 </h4>
                 <div class="attribute-value">
-                    <input name="system.thac0.bba" type="text" value="{{system.thac0.bba}}" placeholder="0"
-                        data-dtype="Number" />
+                    <input name="system.attackBonusOverride" type="number" step="1"
+                        value="{{system.attackBonusOverride}}" placeholder="{{hdAttackBonus}}"
+                        title="{{localize 'VF.monster.attackBonusHint'}}" />
                 </div>
-                {{else}}
-                <h4 class="attribute-name box-title" title="{{localize 'VF.Thac0'}}"><a>{{ localize "VF.Thac0" }}</a>
-                </h4>
-                <div class="attribute-value">
-                    <input name="system.thac0.value" type="text" value="{{system.thac0.value}}" placeholder="0"
-                        data-dtype="Number" />
-                </div>
-                {{/if}}
             </li>
             {{#if system.retainer.enabled}}
             <li class="attribute">

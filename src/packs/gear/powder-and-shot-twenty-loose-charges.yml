@@ -10,7 +10,7 @@ system:
   encumbrance: "none"
   stackSize: 0
   quantity:
-    value: 0
+    value: 20
     max: 0
   weight: 0
   containerId: ""

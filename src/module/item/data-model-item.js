@@ -35,6 +35,7 @@ export default class VogelfreiDataModelItem extends foundry.abstract.TypeDataMod
    */
   get encumbranceCount() {
     const held = this.quantity?.value ?? 0;
+    if (this.ammunition && held === 0) return 0;
     return held > 0 ? countedItems(held, this.stackSize) : 1;
   }
 

@@ -32,8 +32,7 @@ export type DamageOutcome = {
 
 export type DamageOptions = {
   /**
-   * A natural 20. Damage bypasses Stamina and lands directly on Wounds; against
-   * a target that has no Stamina left it doubles instead.
+   * A natural 20. Damage bypasses Stamina and lands directly on Wounds.
    */
   critical?: boolean;
 };
@@ -46,9 +45,7 @@ export type DamageOptions = {
  * them, to a minimum of 0 — so a wound always strips readiness with it.
  *
  * A critical hit skips Stamina and lands on Wounds directly, still taking the
- * matching bite out of Stamina, so the target pays the total twice over. If the
- * target has no Stamina to lose — every monster, and any character already at
- * 0 — the critical deals double damage to Wounds instead.
+ * matching bite out of Stamina, down to a minimum of zero.
  *
  * Healing restores Wounds only, never Stamina, and never above maximum:
  * Stamina comes back with rest, not with a Cleric.
@@ -83,10 +80,6 @@ export function applyDamageToPools(
   const currentStamina = clampStamina(stamina);
 
   if (critical) {
-    // No Stamina left to bypass -- monsters, or anyone already at 0.
-    if (currentStamina === 0) {
-      return { wounds: wounds - damage * 2, stamina: 0 };
-    }
     // Straight to Wounds, and the coupling takes the same from Stamina.
     return {
       wounds: wounds - damage,

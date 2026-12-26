@@ -306,6 +306,18 @@ export default ({ it, expect, beforeEach, afterEach }: QuenchMethods) => {
     expect(actor.items.getName("A different weapon")).undefined;
   });
 
+  it("rejects placing a bag inside its own descendant", async () => {
+    const actor = required(await createMockActorKey("character", {}, key));
+    const sheet = new VogelfreiMobileCharacterSheet(actor);
+    const outer = required((await createActorTestItem(actor, "container", "Outer"))?.[0]);
+    const inner = required((await createActorTestItem(actor, "container", "Inner"))?.[0]);
+    await sheet._moveItemToContainer(inner, outer.id);
+    await sheet._moveItemToContainer(outer, inner.id);
+    expect(outer.system.containerId).equal("");
+    expect(inner.system.itemIds).not.contain(outer.id);
+    expect(actor.system.containers.map((bag: Item) => bag.id)).deep.equal([outer.id]);
+  });
+
   it("reorders items and moves them into and out of containers", async () => {
     const actor = required(await createMockActorKey("character", {}, key));
     const sheet = new VogelfreiMobileCharacterSheet(actor);

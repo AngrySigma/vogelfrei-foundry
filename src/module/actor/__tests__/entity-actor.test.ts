@@ -40,7 +40,7 @@ const createMockActor = async (type: string) =>
     type,
   });
 
-export default ({ describe, it, expect, after, afterEach, before, assert }: e2e.QuenchMethods) => {
+export default ({ describe, it, expect, after, afterEach, before }: e2e.QuenchMethods) => {
   afterEach(async () => {
     await trashChat();
     await cleanUpActorsByKey(key);
@@ -192,164 +192,40 @@ export default ({ describe, it, expect, after, afterEach, before, assert }: e2e.
     });
   });
 
-  describe("generateSave(hd)", async () => {
-    const saves = [
-      {
-        low: -99,
-        high: 1,
-        poison: 14,
-        wands: 15,
-        paralysis: 16,
-        breath: 17,
-        spell: 18,
-      },
-      {
-        low: 1,
-        high: 3,
-        poison: 12,
-        wands: 13,
-        paralysis: 14,
-        breath: 15,
-        spell: 16,
-      },
-      {
-        low: 4,
-        high: 6,
-        poison: 10,
-        wands: 11,
-        paralysis: 12,
-        breath: 13,
-        spell: 14,
-      },
-      {
-        low: 7,
-        high: 9,
-        poison: 8,
-        wands: 9,
-        paralysis: 10,
-        breath: 10,
-        spell: 12,
-      },
-      {
-        low: 10,
-        high: 12,
-        poison: 6,
-        wands: 7,
-        paralysis: 8,
-        breath: 8,
-        spell: 10,
-      },
-      {
-        low: 10,
-        high: 12,
-        poison: 6,
-        wands: 7,
-        paralysis: 8,
-        breath: 8,
-        spell: 10,
-      },
-      {
-        low: 13,
-        high: 15,
-        poison: 4,
-        wands: 5,
-        paralysis: 6,
-        breath: 5,
-        spell: 8,
-      },
-      {
-        low: 16,
-        high: 18,
-        poison: 2,
-        wands: 3,
-        paralysis: 4,
-        breath: 3,
-        spell: 6,
-      },
-      {
-        // Monsters and NPCs.md: "19+" is 2 on every save.
-        low: 19,
-        high: 99,
-        poison: 2,
-        wands: 2,
-        paralysis: 2,
-        breath: 2,
-        spell: 2,
-      },
-    ];
+  describe("generateSave(hd)", () => {
+    // Monsters and NPCs, in order of save precedence.
+    const rows = [
+      ["0", 16, 14, 17, 15, 18],
+      ["1", 14, 12, 15, 13, 16],
+      ["3d8", 14, 12, 15, 13, 16],
+      ["3+", 12, 10, 13, 11, 14],
+      ["4", 12, 10, 13, 11, 14],
+      ["7", 10, 8, 10, 9, 12],
+      ["10", 8, 6, 8, 7, 10],
+      ["13", 6, 4, 5, 5, 8],
+      ["16", 4, 2, 3, 3, 6],
+      ["19", 2, 2, 2, 2, 2],
+      ["23", 2, 2, 2, 2, 2],
+    ] as const;
 
-    const thac0 = [
-      { low: -100, high: 0, value: 20 },
-      { low: 0, high: 1, value: 19 },
-      { low: 1, high: 2, value: 18 },
-      { low: 2, high: 3, value: 17 },
-      { low: 3, high: 4, value: 16 },
-      { low: 4, high: 5, value: 15 },
-      { low: 5, high: 6, value: 14 },
-      { low: 6, high: 7, value: 13 },
-      { low: 7, high: 9, value: 12 },
-      { low: 9, high: 11, value: 11 },
-      { low: 11, high: 13, value: 1 },
-      { low: 13, high: 15, value: 9 },
-      { low: 15, high: 17, value: 8 },
-      { low: 17, high: 19, value: 7 },
-      { low: 19, high: 21, value: 6 },
-      { low: 21, high: 100, value: 5 },
-    ];
-
-    const scoreSpread = Array.from({ length: 23 }, (_el, idx) => idx + 1);
-
-    const actor = (await createMockActor("monster")) as VogelfreiActor;
-
-    scoreSpread.forEach((hd) => {
-      const savesData = saves.find((s) => hd >= s.low && hd <= s.high);
-      const thac0Data = thac0.find((s) => hd >= s.low && hd <= s.high);
-      const thac0PlusData = thac0.find((s) => hd + 1 >= s.low && hd + 1 <= s.high);
-      actor?.generateSave(`${hd}`);
-
-      it(`hd ${hd} generates correct saves`, () => {
-        expect(actor?.system.saves.poison.value).equal(savesData?.poison);
-        expect(actor?.system.saves.device.value).equal(savesData?.wands);
-        expect(actor?.system.saves.paralysis.value).equal(savesData?.paralysis);
-        expect(actor?.system.saves.breath.value).equal(savesData?.breath);
-        expect(actor?.system.saves.magic.value).equal(savesData?.spell);
+    for (const [hd, ...expected] of rows) {
+      it(`generates the correct saves for ${hd} HD`, async () => {
+        const actor = (await createMockActor("monster")) as VogelfreiActor;
+        await actor.generateSave(hd);
+        const { paralysis, poison, breath, device, magic } = actor.system.saves;
+        expect([paralysis, poison, breath, device, magic].map((s) => s.value)).deep.equal(expected);
       });
-
-      it(`hd ${hd} generates correct thac0`, () => {
-        expect(actor?.system.thac0.value).equal(thac0Data?.value);
-        expect(actor?.system.thac0.bba).equal(19 - thac0Data?.value);
-      });
-
-      actor?.generateSave(`${hd}+`);
-      it(`hd ${hd}+ generates correct thac0`, () => {
-        expect(actor?.system.thac0.value).equal(thac0PlusData?.value);
-        expect(actor?.system.thac0.bba).equal(19 - thac0PlusData?.value);
-      });
-    });
-
-    await actor?.delete();
+    }
   });
 
-  describe("rollHP(options)", async () => {
-    const actor = (await createMockActor("monster")) as VogelfreiActor;
-    const conScoreSpread = Array.from({ length: 20 }, (_el, idx) => idx + 1);
-    const conBonusSpread = [-3, -3, -3, -2, -2, -1, -1, -1, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 3];
-    const hdSpread = [4, 6, 8, 10, 12, 20];
-    conScoreSpread.forEach((con, idx) => {
-      hdSpread.forEach((hd) => {
-        it(`${hd} hd with ${con} Con correctly rolls HP`, async () => {
-          await actor?.update({
-            system: { wounds: { hd: `1d${hd}` }, scores: { toughness: { value: con } } },
-          });
-          await actor?.rollHP();
-          assert(actor?.system.wounds.max - conBonusSpread[idx] >= 1);
-          assert(actor?.system.wounds.value - conBonusSpread[idx] >= 1);
-          assert(actor?.system.wounds.max - conBonusSpread[idx] >= hd);
-          assert(actor?.system.wounds.value - conBonusSpread[idx] >= hd);
-        });
-      });
+  describe("rollHP(options)", () => {
+    it("rolls the monster's Hit Dice for both current and maximum Wounds", async () => {
+      const actor = (await createMockActor("monster")) as VogelfreiActor;
+      await actor.update({ "system.wounds.hd": "3d8+2" });
+      await actor.rollHP();
+      expect(actor.system.wounds.max).within(5, 26);
+      expect(actor.system.wounds.value).equal(actor.system.wounds.max);
     });
-    await actor?.delete();
   });
 
   describe("rollSave(save, options)", () => {
@@ -647,7 +523,9 @@ export default ({ describe, it, expect, after, afterEach, before, assert }: e2e.
     // test starts from a known-clean state (prevents cross-test target/message
     // leakage that made this suite flaky).
     const clearTargetsAndTokens = async () => {
-      game.user?.targets.forEach((t) => t.setTarget(false, { releaseOthers: false, groupSelection: true }));
+      game.user?.targets.forEach((t) => {
+        t.setTarget(false, { releaseOthers: false, groupSelection: true });
+      });
       await waitUntil(() => (game.user?.targets.size ?? 0) === 0);
       const tokenIds = (canvas.scene?.tokens?.contents ?? []).map((t) => t.id);
       if (tokenIds.length > 0) {
@@ -764,8 +642,12 @@ export default ({ describe, it, expect, after, afterEach, before, assert }: e2e.
     });
 
     afterEach(async () => {
-      await trashChat();
-      await waitForInput();
+      // Foundry animates the notification before revealing the new chat card.
+      // The outer cleanup must leave it in place until the animation finishes.
+      if (game.messages?.size) {
+        await waitForInput();
+        await waitUntil(() => !document.querySelector(".message[data-message-id][hidden]"), { timeout: 1000 });
+      }
     });
 
     it("rolls a d20 if supplied no data", async () => {
@@ -844,6 +726,39 @@ export default ({ describe, it, expect, after, afterEach, before, assert }: e2e.
       await actor.delete();
       await item?.delete();
     });
+
+    for (const ammunition of ["arrow", "firearm"]) {
+      it(`monster missile attack uses the right bonus and spends one ${ammunition} round`, async () => {
+        const actor = (await createMockActor("monster")) as VogelfreiActor;
+        await actor.update({ "system.wounds.hd": "3d8+2" });
+        const firearm = ammunition === "firearm";
+        const [weapon, ammo] = await actor.createEmbeddedDocuments("Item", [
+          {
+            name: firearm ? "Pistol" : "Bow",
+            type: "weapon",
+            system: {
+              missile: true,
+              melee: false,
+              ammunition,
+              damage: "1d8",
+              counter: { value: 2, max: 2 },
+              tags: firearm ? [{ title: "Firearm", value: "Firearm" }] : [],
+            },
+          },
+          { name: "Ammo", type: "item", system: { ammunition, quantity: { value: 1 } } },
+        ]);
+        weapon.rollWeapon({ skipDialog: true });
+        const card = () =>
+          game.messages?.find((m: { content: string }) => m.content.includes(`data-item-id="${weapon.id}"`));
+        expect(await waitUntil(() => !!card())).equal(true);
+        const html = new DOMParser().parseFromString(card()?.content ?? "", "text/html");
+        expect(html.querySelector(".dice-formula")?.textContent).equal(firearm ? "1d20" : "1d20 + 4");
+        expect(ammo.system.quantity.value).equal(0);
+        expect(weapon.system.counter.value).equal(1);
+        await actor.targetAttack({ roll: {}, item: weapon }, "missile", { skipDialog: true });
+        expect(weapon.system.counter.value).equal(1);
+      });
+    }
 
     const createArcher = async () => {
       const actor = (await createMockActor("character")) as VogelfreiActor;

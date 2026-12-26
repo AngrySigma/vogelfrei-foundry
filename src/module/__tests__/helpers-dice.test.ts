@@ -129,6 +129,14 @@ export default ({ describe, it, after, afterEach, before, expect }: QuenchMethod
 
     describe("above type", () => {
       const data = createMockData("above", 10);
+      it("resolves natural saves before applying modifiers", () => {
+        const save = { roll: { type: "above", target: 10, savingThrow: true } };
+        const result = (face: number, total: number) =>
+          VogelfreiDice.digestResult(save, { total, dice: [{ results: [{ result: face }] }] });
+        expect(result(1, 10)).to.include({ isFailure: true });
+        expect(result(20, 9)).to.include({ isSuccess: true });
+        expect(result(8, 10)).to.include({ isSuccess: true });
+      });
       it("Successful roll hitting target", () => {
         const roll = createMockRoll(10);
         expect(VogelfreiDice.digestResult(data, roll).isSuccess).equal(true);
@@ -336,6 +344,19 @@ export default ({ describe, it, after, afterEach, before, expect }: QuenchMethod
     });
 
     const data = defender({ melee: 14, meleeMonster: 12, ranged: 15, surprised: 10 });
+
+    it("a war flail bypasses the shield without removing body armour", () => {
+      const ac = { values: { melee: 15, surprised: 13 }, components: { shieldMelee: 2 } };
+      const item = { name: "War flail (2H)", system: {} };
+      const roll = { type: "melee", target: { actor: { system: { ac } } } };
+      expect(VogelfreiDice.digestAttackResult({ item, roll }, createMockRoll(13))).to.include({
+        isSuccess: true,
+        target: 13,
+      });
+      expect(
+        VogelfreiDice.digestAttackResult({ item, roll: { ...roll, acVariant: "surprised" } }, createMockRoll(12)),
+      ).to.include({ isFailure: true, target: 13 });
+    });
 
     it("Hits on equal to the target's AC", () => {
       // A total that exactly matches the AC lands; it need not beat it.

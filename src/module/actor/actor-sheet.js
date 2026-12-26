@@ -4,6 +4,7 @@
 import VF from "../config";
 import VogelfreiEntityTweaks from "../dialog/entity-tweaks";
 import skipRollDialogCheck from "../helpers-behaviour";
+import { canContain, moveItemToContainer } from "./containers";
 
 export default class VogelfreiActorSheet extends foundry.appv1.sheets.ActorSheet {
   /**
@@ -224,13 +225,7 @@ export default class VogelfreiActorSheet extends foundry.appv1.sheets.ActorSheet
 
   async _rollAbility(event) {
     const item = this._getItemFromActor(event);
-    const itemData = item?.system;
     if (item.type === "weapon") {
-      if (this.actor.type === "monster") {
-        await item.update({
-          "system.counter.value": itemData.counter.value - 1,
-        });
-      }
       item.rollWeapon({ skipDialog: skipRollDialogCheck(event) });
     } else if (item.type === "spell") {
       await item.spendSpell({ skipDialog: skipRollDialogCheck(event) });
@@ -256,25 +251,14 @@ export default class VogelfreiActorSheet extends foundry.appv1.sheets.ActorSheet
     });
   }
 
-  _onSortItem(event, itemData) {
+  async _onSortItem(event, itemData) {
     const source = this.actor.items.get(itemData._id);
-    const siblings = this.actor.items.filter((i) => i.data._id !== source.data._id);
-    const dropTarget = event.target.closest("[data-item-id]");
-    const targetId = dropTarget ? dropTarget.dataset.itemId : null;
-    const target = siblings.find((s) => s.data._id === targetId);
-    if (!target) throw new Error(`Couldn't drop near ${event.target}`);
-    const targetData = target?.system;
-
-    // Dragging items into a container
-    if ((target?.type === "container" || target?.data?.type === "container") && targetData.containerId === "") {
-      this.actor.updateEmbeddedDocuments("Item", [{ _id: source.id, "system.containerId": target.id }]);
-      return;
-    }
-    if (source?.system.containerId !== "") {
-      this.actor.updateEmbeddedDocuments("Item", [{ _id: source.id, "system.containerId": "" }]);
-    }
-
-    super._onSortItem(event, itemData);
+    const targetId = event.target.closest("[data-item-id]")?.dataset.itemId;
+    const target = this.actor.items.get(targetId);
+    if (!source || !target || source === target) return;
+    if (target.type === "container") return this._onContainerItemAdd(source, target);
+    if (source.system.containerId) await this._onContainerItemRemove(source);
+    return super._onSortItem(event, itemData);
   }
 
   _onDragStart(event) {
@@ -358,43 +342,20 @@ export default class VogelfreiActorSheet extends foundry.appv1.sheets.ActorSheet
 
     const exists = !!this.actor.items.get(item.id);
 
-    const isContainer = this.actor.items.get(item.system.containerId);
-
     if (item.id === targetId) return;
-
-    if (!exists && !targetIsContainer)
-      // eslint-disable-next-line no-underscore-dangle
-      return this._onDropItemCreate([itemData]);
-
-    // eslint-disable-next-line no-underscore-dangle
-    if (isContainer) return this._onContainerItemRemove(item, isContainer);
-
-    // eslint-disable-next-line no-underscore-dangle
     if (targetIsContainer) return this._onContainerItemAdd(item, targetItem);
+    if (!exists) return this._onDropItemCreate([itemData]);
+    if (item.system.containerId) return this._onContainerItemRemove(item);
   }
 
-  async _onContainerItemRemove(item, container) {
-    const newList = container.system.itemIds.filter((s) => s !== item.id);
-    const itemObj = this.object.items.get(item.id);
-    await container.update({ system: { itemIds: newList } });
-    await itemObj.update({ system: { containerId: "" } });
+  _onContainerItemRemove(item) {
+    return moveItemToContainer(this.actor, item, "");
   }
 
   async _onContainerItemAdd(item, target) {
-    const alreadyExistsInActor = target.parent.items.find((i) => i.id === item.id);
-    let latestItem = item;
-    if (!alreadyExistsInActor) {
-      // eslint-disable-next-line no-underscore-dangle
-      const newItem = await this._onDropItemCreate([item.toObject()]);
-      latestItem = newItem.pop();
-    }
-
-    const alreadyExistsInContainer = target.system.itemIds.find((i) => i.id === latestItem.id);
-    if (!alreadyExistsInContainer) {
-      const newList = [...target.system.itemIds, latestItem.id];
-      await target.update({ system: { itemIds: newList } });
-      await latestItem.update({ system: { containerId: target.id, equipped: false } });
-    }
+    if (!canContain(this.actor.items, target, item)) return;
+    const owned = this.actor.items.get(item.id) ?? (await this._onDropItemCreate([item.toObject()]))[0];
+    if (owned) return moveItemToContainer(this.actor, owned, target.id);
   }
 
   // eslint-disable-next-line no-underscore-dangle, consistent-return

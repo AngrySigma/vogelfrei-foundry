@@ -247,6 +247,11 @@ export default ({ describe, it, expect }: QuenchMethods) => {
     it("Lets an explicit quantity win", () => {
       expect(encumbranceBreakdown([bare("item", { quantity: { value: 21 }, stackSize: 20 })]).itemCount).equal(2);
     });
+
+    it("Stops counting ammunition when the last round is spent", () => {
+      const empty = bare("item", { ammunition: "arrow", quantity: { value: 0 }, stackSize: 20 });
+      expect(encumbranceBreakdown([empty]).itemCount).equal(0);
+    });
   });
 
   describe("A whole character", () => {

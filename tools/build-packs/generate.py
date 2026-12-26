@@ -476,6 +476,7 @@ def firearms(path: Path) -> list[Item]:
         system.update({"treasure": False, "description": markdown_html(row.get("Notes", ""))})
         if cell.clean.startswith(("Powder and ball, one", "Powder and shot, twenty")):
             system["ammunition"] = "firearm"
+            system["quantity"]["value"] = 20 if cell.clean.startswith("Powder and shot, twenty") else 1
         if cell.clean.startswith("Powder and ball, one"):
             # Small things of one kind stack, as arrows do.
             system["stackSize"] = 20
@@ -679,7 +680,7 @@ def ammunition() -> list[Item]:
             "costMinimum": False,
             "encumbrance": "normal",
             "stackSize": 20,
-            "quantity": {"value": 0, "max": 0},
+            "quantity": {"value": 1, "max": 0},
             "weight": 0,
             "containerId": "",
             "equipped": False,

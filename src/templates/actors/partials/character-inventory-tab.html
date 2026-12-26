@@ -80,11 +80,7 @@
   <div id="armors" class="item-category-title flexrow">
     <div class="category-caret"><i class="fas fa-caret-down"></i></div>
     <div class="category-name">{{localize "VF.items.Armors"}}</div>
-    {{#if @root.config.ascendingAC}}
-    <div class="field-short">{{localize "VF.items.ArmorAAC"}}</div>
-    {{else}}
-    <div class="field-short">{{localize "VF.items.ArmorAC"}}</div>
-    {{/if}}
+    <div class="field-short armour-ratings" title="{{localize 'VF.armor.ratingsHint'}}">{{localize "VF.armor.ratings"}}</div>
     <div class="field-short">{{#if (eq @root.config.encumbrance "vogelfrei")}}<i class="fas fa-boxes-stacked" data-tooltip aria-label="{{localize 'VF.itemEncumbrance.label'}}"></i>{{else}}<i class="fas fa-weight-hanging"></i>{{/if}}</div>
     {{#if @root.owner}}
     <div class="item-controls">
@@ -106,9 +102,8 @@
           style="background-image: url({{item.img}})"
         ></div>
         <h4 class="item-name" title="{{item.name}}">{{item.name~}}</h4>
-        <div class="field-short">
-          {{#if @root.config.ascendingAC}} {{item.system.aac.value}} {{else}}
-          {{item.system.ac.value}} {{/if}}
+        <div class="field-short armour-ratings" title="{{localize 'VF.armor.ratingsHint'}}">
+          {{item.system.acMelee}}/{{item.system.acRanged}}/{{item.system.acFirearm}}
         </div>
         <div class="field-short">
           {{#if (eq @root.config.encumbrance "vogelfrei")}}{{#if (eq item.system.encumbrance "none")}}<i class="fas fa-feather" data-tooltip aria-label="{{localize 'VF.itemEncumbrance.none'}}"></i>{{else if (eq item.system.encumbrance "oversized")}}<i class="fas fa-expand" data-tooltip aria-label="{{localize 'VF.itemEncumbrance.oversized'}}"></i>{{else}}<span data-tooltip aria-label="{{localize 'VF.itemEncumbrance.contributes' count=item.system.encumbranceCount}}">{{item.system.encumbranceCount}}</span>{{/if}}{{else}}{{#if (eq @root.config.encumbrance

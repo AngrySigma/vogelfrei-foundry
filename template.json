@@ -164,6 +164,7 @@
       }
     },
     "monster": {
+      "attackBonusOverride": null,
       "templates": [
         "common",
         "spellcaster"

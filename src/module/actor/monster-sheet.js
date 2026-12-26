@@ -3,6 +3,7 @@
  */
 import VF from "../config";
 import VogelfreiActorSheet from "./actor-sheet";
+import { monsterAttackBonus } from "./monster-attack";
 
 /**
  * Extend the basic ActorSheet with some very simple modifications
@@ -60,6 +61,7 @@ export default class VogelfreiActorSheetMonster extends VogelfreiActorSheet {
     this._prepareItems(data);
 
     const monsterData = data?.system;
+    data.hdAttackBonus = monsterAttackBonus(this.actor.system.wounds.hd);
 
     // Settings
     data.config.morale = game.settings.get(game.system.id, "morale");
@@ -106,7 +108,7 @@ export default class VogelfreiActorSheetMonster extends VogelfreiActorSheet {
           default: true,
           callback: (_event, button) => {
             const { hd } = new foundry.applications.ux.FormDataExtended(button.form).object;
-            this.actor.generateSave(hd.replace(/[^\d+.-]/g, ""));
+            return this.actor.generateSave(hd);
           },
         },
         {
