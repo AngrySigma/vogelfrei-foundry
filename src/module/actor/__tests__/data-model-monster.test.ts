@@ -5,6 +5,7 @@
 import type { QuenchMethods } from "../../../e2e";
 import { cleanUpActorsByKey, createMockActorKey, getMockActorKey } from "../../../e2e/testUtils";
 import VogelfreiDataModelMonster from "../data-model-monster";
+import { monsterAttackBonus } from "../monster-attack";
 
 export const key = "vf.actor.datamodel.monster";
 export const options = { displayName: "VF: Actor: Data Model: Monster" };
@@ -15,6 +16,12 @@ export default ({ describe, it, expect, after, afterEach, before }: QuenchMethod
   const dataModel = new VogelfreiDataModelMonster();
   const ascendingACSetting = game.settings.get(game.system.id, "ascendingAC");
   const initiativeSetting = game.settings.get(game.system.id, "initiative");
+
+  it("counts Hit Dice rather than faces and adds one for any positive bonus", () => {
+    expect(["0", "d8", "3", "3d8", "2+1", "4d8 + 2", "4d8-1"].map(monsterAttackBonus)).deep.equal([
+      0, 1, 3, 3, 3, 5, 4,
+    ]);
+  });
 
   after(() => {
     game.settings.set(game.system.id, "ascendingAC", ascendingACSetting);

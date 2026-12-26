@@ -9,6 +9,7 @@ import VogelfreiDataModelCharacterEncumbranceDisabled from "./data-model-classes
 import VogelfreiDataModelCharacterMove from "./data-model-classes/data-model-character-move";
 import VogelfreiDataModelCharacterSpells from "./data-model-classes/data-model-character-spells";
 import { encumbranceBreakdown } from "./encumbrance-points";
+import { monsterAttackBonus } from "./monster-attack";
 
 const getItemsOfActorOfType = (actor, filterType, filterFn = null) =>
   actor.items.filter(({ type }) => type === filterType).filter(filterFn || (() => true));
@@ -23,6 +24,10 @@ const BURDEN_STATES = [
 ];
 
 export default class VogelfreiDataModelMonster extends foundry.abstract.TypeDataModel {
+  get attackBonus() {
+    return this.attackBonusOverride ?? monsterAttackBonus(this.wounds.hd);
+  }
+
   prepareDerivedData() {
     this.encumbrance = new VogelfreiDataModelCharacterEncumbranceDisabled();
     this.spells = new VogelfreiDataModelCharacterSpells(this.spells, this.#spellList);
@@ -93,6 +98,7 @@ export default class VogelfreiDataModelMonster extends foundry.abstract.TypeData
       aac: new ObjectField(),
       ws: new NumberField({ integer: true, initial: 0 }),
       bs: new NumberField({ integer: true, initial: 0 }),
+      attackBonusOverride: new NumberField({ integer: true, nullable: true, initial: null }),
       // How much of the AC is armour, for weapons' armour modifiers. Natural
       // AC is not an Armour Rating (Monsters and NPCs.md), so it defaults to 0.
       armourRating: new NumberField({ integer: true, min: 0, initial: 0 }),
@@ -112,9 +118,7 @@ export default class VogelfreiDataModelMonster extends foundry.abstract.TypeData
         max: new NumberField({ integer: true }),
       }),
       // Monsters and unintelligent creatures have no Stamina. The pool exists
-      // so one damage pipeline serves both actor types; a max of 0 is what
-      // "has no Stamina" means, and it is also the condition under which a
-      // critical hit deals double damage instead of bypassing.
+      // so one damage pipeline serves both actor types.
       stamina: new SchemaField({
         value: new NumberField({ integer: true, initial: 0 }),
         max: new NumberField({ integer: true, initial: 0 }),

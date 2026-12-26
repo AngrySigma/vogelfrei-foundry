@@ -40,7 +40,7 @@ function applyChatCardDamage(html: HTMLElement, multiplier: 1 | -1) {
   const lastDiceTotalTarget = diceTotalTargets[diceTotalTargets.length - 1] as HTMLElement;
   const amount = lastDiceTotalTarget?.textContent || "0";
   const dmgTgt = game.settings.get(game.system.id, "applyDamageOption");
-  // A natural 20 bypasses Stamina, or doubles against a target that has none.
+  // A natural 20 bypasses Stamina.
   // Healing is never a critical. The marker sits on the card, and `html` is
   // either that card or the chat message wrapping it, so check both.
   const critical =

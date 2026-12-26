@@ -4,6 +4,7 @@ import VogelfreiItem from "../item/entity";
 import { WEAPON_DAMAGE } from "../item/weapon-damage";
 import { applyDamageToPools } from "./damage";
 import { explorationSkillTotal, skillDice, skillRollMode } from "./exploration-skills";
+import { monsterAttackBonus } from "./monster-attack";
 
 /**
  * Used in the rollAttack function to remove zeroes from rollParts arrays
@@ -138,25 +139,22 @@ export default class VogelfreiActor extends Actor {
   }
 
   generateSave(hd) {
-    const parsedHd = hd.includes("+") ? Number.parseInt(hd, 10) + 1 : Number.parseInt(hd, 10);
+    const parsedHd = monsterAttackBonus(hd);
 
     // Compute saves
     let saves = {};
-    for (let i = 0; i <= parsedHd; i++) {
-      const tmp = CONFIG.VF.monster_saves[i];
-      if (tmp) {
-        saves = tmp;
-      }
+    for (const [minimum, row] of Object.entries(CONFIG.VF.monster_saves)) {
+      if (parsedHd >= Number(minimum)) saves = row;
     }
 
     // Compute Thac0
     let thac0 = 20;
     Object.keys(CONFIG.VF.monster_thac0).forEach((k) => {
-      if (hd < Number.parseInt(k, 10)) return;
+      if (parsedHd < Number.parseInt(k, 10)) return;
       thac0 = CONFIG.VF.monster_thac0[k];
     });
 
-    this.update({
+    return this.update({
       "system.thac0.value": thac0,
       "system.thac0.bba": 19 - thac0,
       "system.saves": {
@@ -198,6 +196,7 @@ export default class VogelfreiActor extends Actor {
       actor: this,
       roll: {
         type: "above",
+        savingThrow: true,
         target: actorData.saves[save].value,
         // Ability Scores.md: Intelligence is added to saving throws against
         // anything magical -- a spell, a miracle, a magic item, a creature's
@@ -585,13 +584,12 @@ export default class VogelfreiActor extends Actor {
     // Vogelfrei attack roll (Combat Actions.md, step 3): d20 + Weapon Skill
     // in melee, or + Ballistic Skill at range. No ability modifier adds to it.
     // A firearm adds neither -- anyone can point a gun -- and that holds for a
-    // monster's Hit Dice too (Monsters and NPCs.md). Monster attacks use type
-    // "attack", which falls here alongside melee. Damage is the weapon's dice
+    // monster's Hit Dice too (Monsters and NPCs.md). Damage is the weapon's dice
     // alone; step 4 adds no ability modifier to it.
     const isMissile = options.type === "missile";
     const firearm = isMissile && isFirearm(attData.item);
-    let attackMods = [];
-    if (!firearm) attackMods = isMissile ? [data.bs] : [data.ws];
+    const skill = this.type === "monster" ? data.attackBonus : isMissile ? data.bs : data.ws;
+    const attackMods = firearm ? [] : [skill];
 
     // Add weapon bonus to attack roll only (already added to dmgParts)
     if (attData.item) attackMods.push(attData.item?.system?.bonus);
@@ -652,8 +650,7 @@ export default class VogelfreiActor extends Actor {
    * @param {number | string} amount - Damage to deal. Healing uses multiplier -1.
    * @param {1 | -1} multiplier - -1 heals. Healing restores Wounds only.
    * @param {object} [options]
-   * @param {boolean} [options.critical] - A natural 20. Bypasses Stamina, or
-   *   doubles against a target that has none left.
+   * @param {boolean} [options.critical] - A natural 20 bypasses Stamina.
    * @returns {Promise<Actor>}
    */
   async applyDamage(amount = 0, multiplier = 1, { critical = false } = {}) {

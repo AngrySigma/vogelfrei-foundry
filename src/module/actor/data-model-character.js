@@ -2,8 +2,10 @@
  * @file The data model for Actors of type Character.
  */
 
+import { parryingPair, twoHanded } from "../item/weapon-traits";
 import { purseValue } from "../purse";
 import { normaliseAlignment } from "./alignment";
+import { visibleContainers } from "./containers";
 import VogelfreiDataModelCharacterAC from "./data-model-classes/data-model-character-ac";
 import VogelfreiDataModelCharacterMove from "./data-model-classes/data-model-character-move";
 import VogelfreiDataModelCharacterScores from "./data-model-classes/data-model-character-scores";
@@ -36,17 +38,21 @@ export default class VogelfreiDataModelCharacter extends foundry.abstract.TypeDa
     //       we shouldn't need to list both AC schemes
     // Vogelfrei is ascending-only, so there is one AC object holding several
     // values rather than a descending/ascending pair.
-    const equippedArmour = getItemsOfActorOfType(this.parent, "armor", (a) => a.system.equipped);
+    const weapons = this.weapons.filter((item) => item.system.equipped);
+    const handsFull = weapons.some(twoHanded);
+    const equippedArmour = this.armor.filter(
+      ({ system }) => system.equipped && !(handsFull && system.type === "shield"),
+    );
     // Guard's +4 wants "a weapon or shield at hand" (Combat Actions.md#guard).
-    const armed =
-      equippedArmour.some(({ system }) => system.type === "shield") ||
-      getItemsOfActorOfType(this.parent, "weapon", (w) => w.system.equipped).length > 0;
+    const shield = equippedArmour.some(({ system }) => system.type === "shield");
+    const armed = shield || weapons.length > 0;
     this.ac = new VogelfreiDataModelCharacterAC(
       equippedArmour,
       this.scores.agility.mod,
       this.ws,
       this.ac.mod,
       stanceAc(currentStance(this.parent), { weaponSkill: this.ws ?? 0, armed }),
+      !shield && !handsFull && parryingPair(weapons) ? 1 : 0,
     );
 
     this.spells = new VogelfreiDataModelCharacterSpells(this.spells, this.#spellList);
@@ -196,7 +202,7 @@ export default class VogelfreiDataModelCharacter extends foundry.abstract.TypeDa
   }
 
   get containers() {
-    return getItemsOfActorOfType(this.parent, "container", ({ system: { containerId } }) => !containerId);
+    return visibleContainers(this.parent.items);
   }
 
   get treasures() {

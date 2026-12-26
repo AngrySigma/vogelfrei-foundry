@@ -30,7 +30,7 @@ export function cappedArmourModifier(modifier: number, armourRating: number): nu
 /** The shape this module needs from a target actor's system data. */
 type TargetSystem = {
   /** A character's AC block, which knows its Armour Rating. */
-  ac?: { armourRatingMelee?: number; armourRatingRanged?: number };
+  ac?: { armourRatingMelee?: number; armourRatingRanged?: number; components?: { armourMelee: number } };
   /** A monster's Armour Rating, typed by the Referee; 0 for natural AC. */
   armourRating?: number;
 };
@@ -40,10 +40,16 @@ type TargetSystem = {
  *
  * @param system - The target actor's system data.
  * @param ranged - Whether the attack is a ranged one (bow, crossbow, sling).
- * @returns The Armour Rating, shield included; 0 when there is none.
+ * @param ignoreShield - A war flail bypasses the shield in melee.
+ * @returns The Armour Rating that protects against this attack, or 0 when there is none.
  */
-export function targetArmourRating(system: TargetSystem | null | undefined, ranged: boolean): number {
+export function targetArmourRating(
+  system: TargetSystem | null | undefined,
+  ranged: boolean,
+  ignoreShield = false,
+): number {
   if (!system) return 0;
+  if (!ranged && ignoreShield && system.ac?.components) return system.ac.components.armourMelee;
   const fromAc = ranged ? system.ac?.armourRatingRanged : system.ac?.armourRatingMelee;
   if (typeof fromAc === "number") return fromAc;
   return system.armourRating ?? 0;

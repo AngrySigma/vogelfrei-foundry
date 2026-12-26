@@ -204,6 +204,18 @@ export default ({ describe, it, expect }: QuenchMethods) => {
   });
 
   describe("Armour is a bonus, not an override", () => {
+    it("uses a single complete suit and shield even on imported actors", () => {
+      const ac = new VogelfreiDataModelCharacterAC([
+        armour("medium", 3, 3, 2),
+        armour("medium", 4, 4, 0),
+        armour("shield", 2, 0),
+        armour("shield", 2, 3, 3),
+      ]);
+      expect(ac.values.melee).equal(16);
+      expect(ac.values.ranged).equal(17);
+      expect(ac.values.firearm).equal(13);
+      expect(ac.armourRatingMelee).equal(6);
+    });
     it("Adds the Armour Rating to the base rather than replacing it", () => {
       const ac = new VogelfreiDataModelCharacterAC([armour("heavy", 6, 6)]);
       expect(ac.values.melee).equal(16);

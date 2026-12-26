@@ -29,6 +29,9 @@ export type ArmourClassComponents = {
   /** Melee bonus from an equipped shield or buckler. */
   shieldMelee: number;
 
+  /** A main-gauche paired with a sword. */
+  offHand: number;
+
   /** Ranged bonus from an equipped shield or buckler. */
   shieldRanged: number;
 
@@ -82,7 +85,7 @@ export const ARMOUR_CLASS_VARIANTS: readonly ArmourClassVariant[] = [
     label: "VF.ac.melee",
     ranged: false,
     onSheet: true,
-    formula: (c) => BASE_AC + c.agility + c.weaponSkill + c.armourMelee + c.shieldMelee + c.stance + c.mod,
+    formula: (c) => BASE_AC + c.agility + c.weaponSkill + c.armourMelee + c.shieldMelee + c.offHand + c.stance + c.mod,
   },
   {
     // A dragon is not put off by a skilled blade, so Weapon Skill does not
@@ -91,7 +94,7 @@ export const ARMOUR_CLASS_VARIANTS: readonly ArmourClassVariant[] = [
     label: "VF.ac.meleeMonster",
     ranged: false,
     onSheet: false,
-    formula: (c) => BASE_AC + c.agility + c.armourMelee + c.shieldMelee + c.stance + c.mod,
+    formula: (c) => BASE_AC + c.agility + c.armourMelee + c.shieldMelee + c.offHand + c.stance + c.mod,
   },
   {
     key: "ranged",
@@ -141,7 +144,9 @@ type ArmourItem = {
  * Weapon Skill and free-form modifier.
  */
 export default class VogelfreiDataModelCharacterAC {
-  #armour: ArmourItem[];
+  #body?: ArmourItem["system"];
+  #shield?: ArmourItem["system"];
+  #offHand: number;
 
   #agility: number;
 
@@ -158,31 +163,39 @@ export default class VogelfreiDataModelCharacterAC {
    * @param weaponSkill - The character's Weapon Skill.
    * @param mod - Free-form AC modifier.
    * @param stance - The current stance's AC change, from stanceAc().
+   * @param offHand - Melee defence from a parrying weapon.
    */
-  constructor(armour: ArmourItem[] = [], agility = 0, weaponSkill = 0, mod = 0, stance = 0) {
-    this.#armour = armour;
+  constructor(armour: ArmourItem[] = [], agility = 0, weaponSkill = 0, mod = 0, stance = 0, offHand = 0) {
+    // Old actors and bulk imports can have conflicting flags. Pick one whole
+    // suit per slot, never the best value from each column of several suits.
+    const ranked = armour
+      .map((item) => item.system)
+      .sort(
+        (a, b) =>
+          (b.acMelee ?? 0) - (a.acMelee ?? 0) ||
+          (b.acRanged ?? 0) - (a.acRanged ?? 0) ||
+          (b.acFirearm ?? 0) - (a.acFirearm ?? 0),
+      );
+    this.#body = ranked.find((item) => item.type !== "shield");
+    this.#shield = ranked.find((item) => item.type === "shield");
+    this.#offHand = offHand;
     this.#agility = agility;
     this.#weaponSkill = weaponSkill;
     this.#mod = mod;
     this.#stance = stance;
   }
 
-  #sum(isShield: boolean, value: (system: ArmourItem["system"]) => number): number {
-    return this.#armour
-      .filter(({ system: { type } }) => (type === "shield") === isShield)
-      .reduce((total, { system }) => total + value(system), 0);
-  }
-
   get components(): ArmourClassComponents {
     return {
       agility: this.#agility,
       weaponSkill: this.#weaponSkill,
-      armourMelee: this.#sum(false, ({ acMelee }) => acMelee ?? 0),
-      armourRanged: this.#sum(false, ({ acRanged }) => acRanged ?? 0),
-      shieldMelee: this.#sum(true, ({ acMelee }) => acMelee ?? 0),
-      shieldRanged: this.#sum(true, ({ acRanged }) => acRanged ?? 0),
-      armourFirearm: this.#sum(false, ({ acFirearm }) => acFirearm ?? 0),
-      shieldFirearm: this.#sum(true, ({ acFirearm }) => acFirearm ?? 0),
+      armourMelee: this.#body?.acMelee ?? 0,
+      armourRanged: this.#body?.acRanged ?? 0,
+      shieldMelee: this.#shield?.acMelee ?? 0,
+      shieldRanged: this.#shield?.acRanged ?? 0,
+      armourFirearm: this.#body?.acFirearm ?? 0,
+      shieldFirearm: this.#shield?.acFirearm ?? 0,
+      offHand: this.#offHand,
       stance: this.#stance,
       mod: this.#mod,
     };

@@ -92,6 +92,7 @@ export type EncumbranceItem = {
     encumbrance?: string;
     /** How many of this item make one countable item. 0 or 1 means each counts. */
     stackSize?: number;
+    ammunition?: string;
     quantity?: { value?: number };
     equipped?: boolean;
     /** Armour category, for Items of type `armor`. */
@@ -227,6 +228,7 @@ function tally(items: EncumbranceItem[], coinItems: number, strengthMod: number)
     // themselves, not a pile -- so a missing or zero quantity means "one of
     // it". A positive quantity is a real count and stacks as usual.
     const held = item.system.quantity?.value ?? 0;
+    if (item.type === "item" && item.system.ammunition && held === 0) continue;
     const counted = held > 0 ? countedItems(held, item.system.stackSize) : 1;
     const kind = item.system.encumbrance ?? DEFAULT_ITEM_ENCUMBRANCE;
 

@@ -8,6 +8,7 @@ import { stanceAttack } from "./actor/stance";
 import { clearStance, currentStance, setStance } from "./actor/stance-store";
 import VF from "./config";
 import { getRollMode, getRollModes } from "./helpers-message-mode";
+import { ignoresShield } from "./item/weapon-traits";
 
 /**
  * Damage of a weapon two or more length grades longer, used inside the
@@ -120,7 +121,8 @@ const VogelfreiDice = {
 
       case "above": {
         // SAVING THROWS
-        if (roll.total >= result.target) {
+        const natural = data.roll.savingThrow ? roll.dice?.[0]?.results?.[0]?.result : null;
+        if (natural === 20 || (natural !== 1 && roll.total >= result.target)) {
           result.isSuccess = true;
         } else {
           result.isFailure = true;
@@ -233,7 +235,10 @@ const VogelfreiDice = {
     // attack on a monster with no AC to beat, which reported as a hit.
     const targetAcData = targetActorData?.ac;
     const variantAc = targetAcData?.values?.[variant];
-    const targetAc = (typeof variantAc === "number" ? variantAc : targetAcData?.value) ?? null;
+    let targetAc = (typeof variantAc === "number" ? variantAc : targetAcData?.value) ?? null;
+    if (targetAc !== null && (variant === "melee" || variant === "meleeMonster") && ignoresShield(data.item)) {
+      targetAc -= targetAcData.components?.shieldMelee ?? 0;
+    }
 
     result.victim = data.roll.target || null;
     result.target = targetAc;
@@ -353,7 +358,11 @@ const VogelfreiDice = {
     // firearm rating already says what armour is worth against a ball.
     const firearmAc = data.roll.firearm || data.roll.acVariant === "firearm";
     if (data.roll.armourModifier && !firearmAc) {
-      const rating = targetArmourRating(data.roll.target?.actor?.system, data.roll.type === "missile");
+      const rating = targetArmourRating(
+        data.roll.target?.actor?.system,
+        data.roll.type === "missile",
+        ignoresShield(data.item),
+      );
       const armour = cappedArmourModifier(data.roll.armourModifier, rating);
       if (armour) parts.push(armour);
     }
@@ -362,6 +371,13 @@ const VogelfreiDice = {
     await roll.evaluate();
     const dmgRoll = new Roll(data.roll.dmg.join("+"), data);
     await dmgRoll.evaluate();
+    // Cancelled attacks and shots refused for lack of ammunition cost no attack.
+    if (data.actor?.type === "monster" && data.itemId) {
+      const weapon = data.actor.items.get(data.itemId);
+      if (weapon?.system.counter?.value > 0) {
+        await weapon.update({ "system.counter.value": weapon.system.counter.value - 1 });
+      }
+    }
 
     // Convert the roll to a chat message and return the roll
     let rollMode = getRollMode();

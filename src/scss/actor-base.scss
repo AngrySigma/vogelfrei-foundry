@@ -391,6 +391,10 @@
       .field-short {
         font-size: var(--font-size-12);
         flex-basis: 45px;
+        &.armour-ratings {
+          min-width: 3.5em;
+          white-space: nowrap;
+        }
         flex-grow: 0;
         text-align: center;
         &.quantity {

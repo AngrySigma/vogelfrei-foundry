@@ -123,7 +123,6 @@ export default class VogelfreiItem extends Item {
 
   rollWeapon(options = {}) {
     const isNPC = this.actor.type !== "character";
-    const _targets = 5;
     const itemData = this.system;
 
     let type = isNPC ? "attack" : "melee";
@@ -136,7 +135,7 @@ export default class VogelfreiItem extends Item {
       },
     };
 
-    if (itemData.missile && itemData.melee && !isNPC) {
+    if (itemData.missile && itemData.melee) {
       // Dialog
       new foundry.applications.api.DialogV2({
         window: { title: "Choose Attack Range" },
@@ -163,7 +162,7 @@ export default class VogelfreiItem extends Item {
       }).render(true);
       return true;
     }
-    if (itemData.missile && !isNPC) {
+    if (itemData.missile) {
       type = "missile";
     }
     this.actor.targetAttack(rollData, type, options);
